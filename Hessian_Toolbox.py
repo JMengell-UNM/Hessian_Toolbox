@@ -85,7 +85,8 @@ class Hessian:
     def step_xyz(self, Qn, step_size):
         ''' 
         Qn is the index value of the vibrational mode being called. 
-        Step size is the density of steps between zero and max distortion. Value between 0 and 1.
+        Step size is the density of steps between zero and max distortion. 
+        Value between 0 and 1.
         '''
         Mw = self.hess_dict['molecular_weights']
         R = self.hess_dict['atomic_coords'].copy()  
@@ -177,11 +178,14 @@ class Hessian:
                 ''' iterate this such that all .inp files are written simultainiously'''
                 
     def gen_phase_displaced_oscilations(self,*Qns,
-                                        time=None):
+                                        time=None,
+                                        scale=None):
         '''
         Combines two normal modes denoted by indexes Qn with a pi/(2 * n-1) phase
         separation.
         '''
+        if scale==None:
+            scale=self.hess_dict['frequency_scale_factor']
         #Constants
         pi=np.pi
         c = 299792458*100 #cm·s-1
@@ -235,23 +239,26 @@ class Hessian:
             ###########################################
             #Displacements should be mass weighted here
             vert_MW_disp=np.reshape(MW_disp, (-1,1))
-            f_t = vert_MW_disp*np.sin(w*time + phase_space[idx])
+            f_t = vert_MW_disp*scale*np.sin(w*time + phase_space[idx])
             #Each array is then collected in the list, 'displacements'.
             displacements.append(f_t)
             
         return displacements, time
     
     def Chiral_Hessian_gen(self,
-                           *Qns):
+                           *Qns,
+                           scale=None):
         '''
         This function is designed to be used in tandem with some screening 
         methedology to create a dictionary to be taken as a keyword argument of 
         the write Hessian function which will yeild a Hessian which can be 
         read by Chemcraft.
         '''
+        if scale==None:
+            scale=self.hess_dict['frequency_scale_factor']
         chiral_dict={}
         
-        displacements, time = self.gen_phase_displaced_oscilations(*Qns)
+        displacements, time = self.gen_phase_displaced_oscilations(*Qns,scale=scale)
         
         #Can now handle an arbitrary number of modes
         Q = displacements[0]

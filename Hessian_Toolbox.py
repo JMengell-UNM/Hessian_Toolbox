@@ -88,7 +88,7 @@ class Hessian:
         Step size is the density of steps between zero and max distortion. Value between 0 and 1.
         '''
         Mw = self.hess_dict['molecular_weights']
-        R = self.hess_dict['atomic_coords']
+        R = self.hess_dict['atomic_coords'].copy()  
         Q = self.hess_dict['normal_modes'][:,Qn]
 
         Mw_xyz = np.repeat(np.array(Mw), 3)
@@ -96,9 +96,24 @@ class Hessian:
         Q_displaced = step_size * Q / np.sqrt(Mw_xyz) + R # Calculates a displaced geometry, Mw weighted
         # Q_displaced = Q_displaced.reshape(-1,3) # rearranges matrix into rows of [x y z] for input into .xyz
         return Q_displaced
-
+    
+    def Q_to_geom(self,Q):
+        ''' 
+        Qn is the index value of the vibrational mode being called. 
+        Step size is the density of steps between zero and max distortion. Value between 0 and 1.
+        '''
+        Mw = self.hess_dict['molecular_weights']
+        R = self.hess_dict['atomic_coords'].copy()  
+       
+        Mw_xyz = np.repeat(np.array(Mw), 3)
+        #print(*[Mw_xyz, Q, R, step_size],sep='\n\n')
+        Q_displaced = Q / np.sqrt(Mw_xyz) + R # Calculates a displaced geometry, Mw weighted
+        # Q_displaced = Q_displaced.reshape(-1,3) # rearranges matrix into rows of [x y z] for input into .xyz
+        return Q_displaced
+    
     def write_xyz(self, filename, geometry, comment="Generated via VSOC Python Script"):
         n_atoms = len(self.hess_dict['atomic_symbols'])
+        geometry=geometry/1.8897161646320724 # Converting to Angstrom
         geometry = (np.asarray(geometry)).reshape(-1,3) # Rearranges matrix in rows of [x y z] for input in to .xyz
         symbols = self.hess_dict['atomic_symbols']
 
@@ -217,14 +232,17 @@ class Hessian:
             #our time variable is a horizontal vector. Therefore, f(t) is a 
             #two dimensional array where each column is the displacement at
             #the timestep with the corresponding index.
-            f_t = Disp*np.sin(w*time + phase_space[idx])
+            ###########################################
+            #Displacements should be mass weighted here
+            vert_MW_disp=np.reshape(MW_disp, (-1,1))
+            f_t = vert_MW_disp*np.sin(w*time + phase_space[idx])
             #Each array is then collected in the list, 'displacements'.
             displacements.append(f_t)
             
         return displacements, time
     
     def Chiral_Hessian_gen(self,
-                           Qna,Qnb):
+                           *Qns):
         '''
         This function is designed to be used in tandem with some screening 
         methedology to create a dictionary to be taken as a keyword argument of 
@@ -233,11 +251,12 @@ class Hessian:
         '''
         chiral_dict={}
         
-        displacements, time = self.gen_phase_displaced_oscilations(Qna,Qnb)
+        displacements, time = self.gen_phase_displaced_oscilations(*Qns)
         
-        Qa, Qb = displacements
-        
-        Q = Qa+Qb
+        #Can now handle an arbitrary number of modes
+        Q = displacements[0]
+        for q in displacements:
+            Q=q+Q
         
         #Pulling the size of the matrix
         dim=max(Q.shape)

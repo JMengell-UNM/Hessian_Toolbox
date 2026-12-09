@@ -1,3 +1,4 @@
 #Add Files to ignore
 __pycache__
 local_dir/*
+Compatable_Python_Dir/*
